@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>הנגן שלי</title>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<style>
+body { background:#111; color:white; font-family: sans-serif; margin:0; }
+header { padding:15px; background:#1e1e1e; text-align:center; }
+input { width:70%; padding:10px; border-radius:8px; border:none; }
+button { padding:10px 15px; border-radius:8px; background:#e50914; color:white; border:none; }
+#main { display:flex; flex-direction:column; }
+video { width:100%; background:black; aspect-ratio:16/9; }
+#channels { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:10px; }
+.channel { background:#222; padding:12px; border-radius:10px; cursor:pointer; }
+</style>
+</head>
+<body>
+<header>
+<h2>🎬 הנגן שלי</h2>
+<input id="m3uUrl" placeholder="הדבק כאן קישור M3U חוקי שלך">
+<button onclick="loadPlaylist()">טען רשימה</button>
+<input id="search" placeholder="חיפוש ערוץ..." oninput="filterChannels()" style="margin-top:10px; width:90%;">
+</header>
+<div id="main">
+<video id="video" controls playsinline></video>
+<div id="channels"></div>
+</div>
+
+<script>
+let allChannels = [];
+async function loadPlaylist(){
+  const url = document.getElementById('m3uUrl').value;
+  if(!url) return alert('תדביק קישור M3U');
+  const res = await fetch(url);
+  const text = await res.text();
+  parseM3U(text);
+}
+function parseM3U(text){
+  allChannels = [];
+  const lines = text.split('\n');
+  let name = '';
+  lines.forEach(line => {
+    line = line.trim();
+    if(line.startsWith('#EXTINF')){
+      name = line.split(',').pop();
+    } else if(line.startsWith('http')){
+      allChannels.push({name, url: line});
+    }
+  });
+  showChannels(allChannels);
+}
+function showChannels(list){
+  const div = document.getElementById('channels');
+  div.innerHTML = '';
+  list.forEach(ch => {
+    const d = document.createElement('div');
+    d.className = 'channel';
+    d.textContent = ch.name;
+    d.onclick = () => play(ch.url);
+    div.appendChild(d);
+  });
+}
+function filterChannels(){
+  const q = document.getElementById('search').value.toLowerCase();
+  showChannels(allChannels.filter(c => c.name.toLowerCase().includes(q)));
+}
+function play(url){
+  const video = document.getElementById('video');
+  if(Hls.isSupported()){
+    const hls = new Hls();
+    hls.loadSource(url);
+    hls.attachMedia(video);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => video.play());
+  } else if(video.canPlayType('application/vnd.apple.mpegurl')){
+    video.src = url;
+    video.play();
+  }
+}
+</script>
+</body>
+</html>
